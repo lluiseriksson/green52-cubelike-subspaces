@@ -1,0 +1,52 @@
+name: Lean 4 Verification
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install elan and Lean toolchain
+        run: |
+          curl -sSf https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> $GITHUB_PATH
+
+      - name: Fetch Mathlib cache
+        run: lake exe cache get
+
+      - name: Build Lean 4 library
+        run: lake build
+
+      - name: Check axioms and audit forbidden tokens
+        run: |
+          lake env lean Green52/CheckAxioms.lean
+          python3 -c '
+          import pathlib, re, sys
+          bad = []
+          for p in pathlib.Path(".").rglob("*.lean"):
+              if ".lake" in p.parts:
+                  continue
+              txt = p.read_text(encoding="utf-8")
+              txt = re.sub(r"/-.*?-/", "", txt, flags=re.S)
+              txt = re.sub(r"--.*", "", txt)
+              for tok in ["sorry", "admit", "native_decide", "axiom "]:
+                  if re.search(r"\b" + tok.strip() + r"\b", txt):
+                      bad.append((str(p), tok.strip()))
+          if bad:
+              print("FORBIDDEN TOKENS:", bad)
+              sys.exit(1)
+          print("Lean source audit PASSED (0 sorry, 0 admit, 0 native_decide, 0 custom axioms).")
+          '
+
+      - name: Install Python verification dependencies
+        run: python3 -m pip install --quiet python-sat networkx numpy
+
+      - name: Run independent exact rational and SAT verification suite
+        run: python3 scripts/verify_green52_results.py
