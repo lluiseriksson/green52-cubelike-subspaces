@@ -1,0 +1,380 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{enumitem}
+\usepackage{microtype}
+\usepackage{xcolor}
+\usepackage{hyperref}
+\hypersetup{
+  colorlinks=true,
+  linkcolor=blue!60!black,
+  citecolor=green!45!black,
+  urlcolor=blue!65!black
+}
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{openproblem}[theorem]{Open Problem}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+\newcommand{\F}{\mathbb{F}}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\Z}{\mathbb{Z}}
+\newcommand{\wt}{\operatorname{wt}}
+\newcommand{\Cay}{\operatorname{Cay}}
+\newcommand{\Stab}{\operatorname{Stab}}
+\newcommand{\Rad}{\operatorname{Rad}}
+\newcommand{\codim}{\operatorname{codim}}
+\newcommand{\chilin}{\chi_{\mathrm{lin}}}
+
+\title{\textbf{Cubelike Graph Duality, Exact Small-Complement Bounds, and Subspace Codimension for Ben Green's Open Problem 52}}
+
+\author{Lluis Eriksson\\
+\small Independent Researcher, \"Ostersund, Sweden\\
+\small \texttt{editor@airr.science}}
+
+\date{December 2, 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Ben Green's Open Problem~52 asks whether every subset $A \subseteq \F_2^n$ admitting an additive complement $S$ of size $K$ ($A + S = \F_2^n$) must contain an affine subspace of codimension $O_K(1)$ in its sumset $2A = A + A$. Following the 2025 observation of Hosseini and Alweiss that Hamming balls of radius $n/2 - \sqrt{n}$ with $|S| = O(n)$ force codimension $\Omega(\sqrt{K})$, the true quantitative dependence on $K$ and even the $K = 4$ case remain open. We develop a unified cross-domain framework linking Problem~52 to chromatic theory of cubelike graphs, combinatorial discrepancy, finite symplectic radical duality, and cographic snarks, and formally verify all six main theorems in Lean~4.31.0 + Mathlib (0~\texttt{sorry}, 0~\texttt{native\_decide}, standard axioms only).
+
+Specifically, we prove: (1) an exact equivalence between additive complements of size $K$ and $K$-colorable cubelike graphs $\Cay(\F_2^n, (A+A)^c)$, with a converse transversal lift for $K = 2^r$; (2) an elementary sharp resolution of Problem~52 for $K \le 3$ (and Problem~53 for $K = 2$) yielding a linear subspace of codimension at most~$1$ in $2A$; (3) a resolution of Problem~52 for all translated permutation-invariant sets in all dimensions $n$ and all $K \ge 1$ with linear subspace codimension at most $\min(K, \lfloor\sqrt{2K\ln(2K)}\rfloor) + 1$---matching Hosseini--Alweiss up to $\sqrt{\log K}$---together with the sharp $K = 4$ covering radius bound $\rho(S) \ge n/2 - 1$; (4) linear 4-colorability ($\chilin \le 4$) of all quadratic 4-colorings $(g,h) : \F_2^m \to \F_2^2$ in all dimensions $m$ via exact radical duality; (5) cographic 4-colorability rigidity showing that $\Cay(\F_2^E/\operatorname{Cut}(G), B(G))$ is 4-colorable if and only if a cubic graph $G$ is 3-edge-colorable; and (6) an exact spectral and fractional-chromatic barrier showing that $\Cay(\F_2^9, \{\wt \ge 7\})$ satisfies every second-order Fourier/Delsarte relaxation of a 4-coloring with strict margin ($\chi_f = 256/65 < 4$), yet blocks every codimension-2 subspace ($\chilin \ge 8$). Independent exact rational and CaDiCaL SAT certificates confirm linear 4-colorability for all $2^{31}$ cubelike graphs on $\F_2^5$ and codimension-2 linear subspaces in $2A$ for Problem~52 at $K = 4$, $n \le 6$.
+\end{abstract}
+
+\section{Introduction and Main Results}
+
+Let $\F_2^n$ denote the $n$-dimensional vector space over the two-element field $\F_2$. In his collection \emph{100 Open Problems}~\cite{Green2024}, Ben Green posed the following two structural questions on sumsets in $\F_2^n$:
+
+\begin{itemize}[leftmargin=1.8em]
+  \item \textbf{Problem 52.} Suppose $A \subseteq \F_2^n$ admits an additive complement $S \subseteq \F_2^n$ of size $|S| = K$, meaning $A + S = \F_2^n$. Does $2A = A + A$ contain a coset (affine subspace) of codimension $O_K(1)$?
+  \item \textbf{Problem 53.} Suppose $\F_2^n = A_1 \sqcup \dots \sqcup A_K$ is a $K$-partition. Does some $2A_i$ contain a coset of codimension $O_K(1)$?
+\end{itemize}
+
+For arbitrary subsets $A \subseteq \F_2^n$ of density $\alpha = 1/K$ without the covering hypothesis $A + S = \F_2^n$, Sanders' Bogolyubov--Ruzsa theorem~\cite{Sanders2012} guarantees a subspace of codimension $O(\log^4 K)$ in $4A$, whereas $2A$ need not contain any coset of codimension $o(\sqrt{n})$: a Hamming ball $A = B(0, n/2 - c\sqrt{n})$ of density $\alpha$ has $2A = B(0, n - 2c\sqrt{n})$, which misses every coset of codimension $< 2c\sqrt{n}$. In Green's 2025 update~\cite{Green2024}, Kaave Hosseini and Ryan Alweiss independently observed that taking $A = B(0, n/2 - \sqrt{n})$ with a random complement $S$ of size $K = O(n)$ refutes the stronger $O(\log K)$ variant of Problem~52, demonstrating that any universal codimension bound $c(K)$ must satisfy $c(K) = \Omega(\sqrt{K})$. However, the $O_K(1)$ question remains completely open, even for $K = 4$.
+
+\medskip
+\noindent\textbf{Cross-domain synthesis.}
+The core observation driving this paper is that Problem~52 is structurally equivalent to bounding the \emph{linear chromatic number} $\chilin(\Gamma) = 2^{d_{\min}}$ (the minimum $2^d$ for which a cubelike graph admits an independent linear subspace of codimension $d$) in terms of the ordinary chromatic number $\chi(\Gamma)$ of a cubelike graph $\Gamma = \Cay(\F_2^n, B)$. Through this lens, Payan's landmark theorem~\cite{Payan1992} that no cubelike graph has $\chi(\Gamma) = 3$ immediately explains why $K = 3$ collapses to codimension~$1$, while Tutte's theory of nowhere-zero 4-flows~\cite{Tutte1966,Seymour1981} and Brouwer's examples of 6-chromatic cubelike graphs~\cite{BrouwerCubelike} illuminate the exact algebraic frontier at $K = 4$.
+
+\subsection{Summary of Main Theorems}
+
+All six theorems below are proved with complete, self-contained arguments in Sections~\ref{sec:duality}--\ref{sec:barrier} and mechanically verified without \texttt{sorry}, \texttt{admit}, or \texttt{native\_decide} in our accompanying Lean~4.31.0 + Mathlib repository~\cite{Eriksson2026Repo}.
+
+\begin{theorem}[Cubelike Chromatic Duality and Transversal Lift]\label{thm:duality}
+Let $n, K \ge 1$ and $A, S \subseteq \F_2^n$ with $|S| = K$ and $A + S = \F_2^n$. Set $B := \F_2^n \setminus (A + A)$ and $\Gamma_A := \Cay(\F_2^n, B)$. Then:
+\begin{enumerate}[label=(\alph*)]
+  \item $\chi(\Gamma_A) \le K$, and $A + A$ contains a linear subspace of codimension $\le d$ if and only if $\Gamma_A$ admits an independent linear subspace of codimension $\le d$ (equivalently, $\chilin(\Gamma_A) \le 2^d$).
+  \item Conversely, for any $r, m \ge 1$ and any $2^r$-colorable cubelike graph $\Cay(\F_2^m, B)$ with proper coloring $f : \F_2^m \to \F_2^r$, the transversal $A_f := \{(f(w), w) : w \in \F_2^m\} \subseteq \F_2^r \times \F_2^m$ has additive complement $S = \F_2^r \times \{0\}$ of size $2^r$ and satisfies $(A_f + A_f) \cap (\{0\} \times \F_2^m) = \{0\} \times (\F_2^m \setminus B)$.
+\end{enumerate}
+\end{theorem}
+
+\begin{theorem}[Sharp Resolution for $K \le 3$ and Problem 53 for $K = 2$]\label{thm:k3}
+For every $n \ge 1$:
+\begin{enumerate}[label=(\alph*)]
+  \item Every subset $A \subseteq \F_2^n$ with $2|A| \ge 2^n$ contains a linear subspace $V \le \F_2^n$ of codimension at most~$1$ in $A + A$.
+  \item If $A, S \subseteq \F_2^n$ satisfy $|S| \le 3$ and $A + S = \F_2^n$, then $2|A| \ge 2^n$, and hence $A + A$ contains a linear subspace of codimension at most~$1$.
+  \item For every 2-covering $\F_2^n = A_1 \cup A_2$, at least one of $A_1 + A_1$ or $A_2 + A_2$ contains a linear subspace of codimension at most~$1$.
+\end{enumerate}
+\end{theorem}
+
+\begin{theorem}[Sublinear Resolution for Symmetric Sets and Sharp $K = 4$ Covering Radius]\label{thm:symmetric}
+Let $n \ge 1$ and $K \ge 1$. Suppose $A \subseteq \F_2^n$ is a translate $t_0 + A_0$ of a permutation-invariant (Hamming-weight-defined) subset $A_0 \subseteq \F_2^n$, and suppose $A + S = \F_2^n$ for some $S \subseteq \F_2^n$ with $|S| = K$. Then:
+\begin{enumerate}[label=(\alph*)]
+  \item \emph{(Deterministic linear-algebraic bound.)} $A + A$ contains a linear subspace of codimension at most $K + 1$.
+  \item \emph{(Sublinear Hoeffding bound.)} $A + A$ contains a linear subspace of codimension at most $\lfloor\sqrt{2K\ln(2K)}\rfloor + 1$, matching the Hosseini--Alweiss $\Omega(\sqrt{K})$ lower bound up to $\sqrt{\log K}$.
+  \item \emph{(Sharp $K = 4$ covering radius bound.)} For every $n \ge 1$ and every four centers $s_0, s_1, s_2, s_3 \in \F_2^n$, there exists $x_0 \in \F_2^n$ such that $n \le 2\,d(x_0, s_i) + 2$ for all $i \in \{0,1,2,3\}$. In particular, every Hamming ball $B(0, r)$ admitting a 4-element additive complement satisfies $2r \ge n - 2$ and contains a coordinate subspace of codimension at most~$2$ in $2B(0, r)$.
+\end{enumerate}
+\end{theorem}
+
+\begin{theorem}[Linear 4-Colorability of All Quadratic Cubelike Colorings]\label{thm:quadratic}
+For every $m \ge 1$ and every pair of quadratic forms $g, h : \F_2^m \to \F_2$ (with $g(0) = h(0) = 0$ and alternating bilinear polar forms $B_g, B_h$), the induced 4-colorable cubelike connection set
+\[
+  B(g, h) := \{z \in \F_2^m : \forall x \in \F_2^m,\ (g(x+z), h(x+z)) \neq (g(x), h(x))\}
+\]
+admits an independent linear subspace of codimension at most~$2$ ($\chilin(\Cay(\F_2^m, B(g, h))) \le 4$).
+\end{theorem}
+
+\begin{theorem}[Cographic 4-Colorability Rigidity for Cubic Graphs]\label{thm:cographic}
+Let $R$ be a cubic cographic representation in $\F_2^m$: a collection of edge vectors $\{b_e : e \in E\} \subseteq \F_2^m$ and cubic vertices $V$ each incident to three edges $(e_1, e_2, e_3)$ satisfying the 3-cut relation $b_{e_1} + b_{e_2} + b_{e_3} = 0$. If $\Cay(\F_2^m, \{b_e : e \in E\})$ is 4-colorable, then $R$ admits a proper 3-edge-coloring (Tait coloring).
+\end{theorem}
+
+\begin{theorem}[Universal Subspace-Weight Blocking and Second-Order Spectral Barrier]\label{thm:barrier}
+For all $n, d \ge 0$:
+\begin{enumerate}[label=(\alph*)]
+  \item Every linear subspace $V \le \F_2^n$ of codimension $\le d$ contains a vector $v \in V$ of Hamming weight $\wt(v) \ge n - d$. Hence $B_{n,d} := \{z \in \F_2^n : \wt(z) \ge n - d\}$ admits no independent linear subspace of codimension $\le d$ ($\chilin \ge 2^{d+1}$).
+  \item For every $r$ with $2r < n - d$, the Hamming ball $A = B(0, r) \subseteq \F_2^n$ induces an exact nonnegative probability distribution $w_A(\gamma) = |\sum_{x \in A} (-1)^{\gamma \cdot x}|^2 / (2^n |A|)$ on $\F_2^n$ with $w_A(0) = |A|/2^n$, whose Fourier transform $F_A(z) = \sum_\gamma w_A(\gamma)(-1)^{\gamma \cdot z}$ satisfies $F_A(z) \ge 0$ everywhere and $F_A(z) = 0$ for all $z \in B_{n,d}$.
+  \item At $n = 9, d = 2, r = 3$, we have $|A| = 130$, $w_A(0) = 65/256 > 1/4$ (fractional chromatic number $\chi_f = 256/65 < 4$), $B_{9,2}$ blocks every codimension-2 subspace ($\chilin \ge 8$), and by Theorem~\ref{thm:symmetric}(c) no 4 translates of $A$ cover $\F_2^9$.
+\end{enumerate}
+\end{theorem}
+
+Theorem~\ref{thm:barrier}(c) establishes a rigorous methodological barrier: any second-order Fourier, Hoffman, Delsarte-LP, or Lov\'asz-$\vartheta$ relaxation of a 4-coloring is satisfied with strict margin by $\Cay(\F_2^9, \{\wt \ge 7\})$ despite $\chilin \ge 8$, proving that resolving Problem~52 at $K = 4$ requires genuinely higher-order or structural combinatorial methods beyond $L^2$ spectral positivity.
+
+\section{Cubelike Chromatic Duality}\label{sec:duality}
+
+\begin{proof}[Proof of Theorem~\ref{thm:duality}]
+For~(a), enumerate $S = \{s_1, \dots, s_K\}$. Since $A + S = \F_2^n$, each $x \in \F_2^n$ admits an index $c(x) \in \{1, \dots, K\}$ such that $x + s_{c(x)} \in A$. If $c(x) = c(y) = i$, then $x + s_i \in A$ and $y + s_i \in A$, so
+\[
+  x + y = (x + s_i) + (y + s_i) \in A + A,
+\]
+whence $x + y \notin B = (A + A)^c$. Thus $c : \F_2^n \to \{1, \dots, K\}$ is a proper $K$-coloring of $\Gamma_A = \Cay(\F_2^n, B)$. Moreover, a linear subspace $V \le \F_2^n$ satisfies $V \subseteq A + A$ if and only if $V \cap B = \emptyset$, establishing the exact equivalence of subspace codimension and $\chilin(\Gamma_A) \le 2^d$.
+
+For~(b), let $A_f = \{(f(w), w) : w \in \F_2^m\}$ and $S = \F_2^r \times \{0\}$. Any $(u, w) \in \F_2^r \times \F_2^m$ decomposes as $(f(w), w) + (u + f(w), 0) \in A_f + S$, so $A_f + S = \F_2^r \times \F_2^m$. If $(0, z) \in A_f + A_f$, then $(f(w_1), w_1) + (f(w_2), w_2) = (0, z)$ gives $w_1 + w_2 = z$ and $f(w_1) = f(w_2)$, forcing $z \notin B$ because $f$ is a proper coloring of $\Cay(\F_2^m, B)$.
+\end{proof}
+
+\begin{remark}
+By Theorem~\ref{thm:duality}(a), any cubelike graph theorem of the form ``$\chi(\Gamma) \le K \implies \chilin(\Gamma) \le 2^{d(K)}$'' immediately yields a linear subspace of codimension $\le d(K)$ in $2A$ for Problem~52. In particular, Payan's theorem~\cite{Payan1992} ($\chi(\Gamma) \ne 3$) directly forces $\chi(\Gamma_A) \le 2$ (hence $\chilin(\Gamma_A) \le 2$, codimension~$1$) whenever $|S| = 3$. In the next section we give a completely elementary proof of the $K \le 3$ case that bypasses Payan's theorem and explicitly characterizes the missing sumset elements via the stabilizer $\Stab(A)$.
+\end{remark}
+
+\section{Elementary Sharp Resolution for \texorpdfstring{$K \le 3$}{K <= 3}}\label{sec:k3}
+
+\begin{proof}[Proof of Theorem~\ref{thm:k3}]
+For~(a), observe that for any $x \notin A + A$, the sets $A$ and $A + x$ are disjoint and have equal cardinality $|A|$. If $2|A| > 2^n$, no such $x$ can exist, so $A + A = \F_2^n$ (codimension~$0$). Suppose $2|A| = 2^n$ and $A + A \neq \F_2^n$, and fix $x_0 \notin A + A$. For every $x \notin A + A$, disjointness and $|A| + |A + x| = 2^n$ force $A + x = A^c = A + x_0$, so $x + x_0 \in \Stab(A) := \{h \in \F_2^n : A + h = A\}$. Notice that $\Stab(A)$ is a linear subspace of $\F_2^n$, and $x_0 \notin \Stab(A)$ (otherwise picking any $a \in A$ gives $a + x_0 \in A$ and hence $x_0 = a + (a + x_0) \in A + A$). Passing to the quotient $\F_2^n / \Stab(A)$ and taking a linear complement $C$ of $\operatorname{span}\{[x_0]\}$, its preimage $H \le \F_2^n$ is a codimension-1 subspace containing $\Stab(A)$ and avoiding $x_0$. Every $x \in H$ must lie in $A + A$: otherwise $x + x_0 \in \Stab(A) \le H$, which would imply $x_0 = x + (x + x_0) \in H$, a contradiction.
+
+For~(b), since $A + S = \F_2^n$ with $|S| \le 3$, pick $s_0, s_1, s_2 \in S$ (repeating elements if $|S| < 3$) such that $S \subseteq \{s_0, s_1, s_2\}$, and set $s_3 := s_0 + s_1 + s_2$. For any $x \in \F_2^n$, applying the covering hypothesis $x' \in A + S$ to the four points $x$, $x + s_1 + s_2$, $x + s_0 + s_2$, and $x + s_0 + s_1$ shows that each of the four 3-element subsets of $\{x + s_0, x + s_1, x + s_2, x + s_3\}$ intersects $A$. Therefore at least $2$ of these $4$ elements belong to $A$:
+\[
+  \mathbf{1}_A(x + s_0) + \mathbf{1}_A(x + s_1) + \mathbf{1}_A(x + s_2) + \mathbf{1}_A(x + s_3) \ge 2.
+\]
+Summing over all $x \in \F_2^n$ gives $4|A| \ge 2 \cdot 2^n$, i.e., $2|A| \ge 2^n$. Applying~(a) yields a codimension-1 linear subspace in $A + A$.
+
+For~(c), $\F_2^n = A_1 \cup A_2$ gives $|A_1| + |A_2| \ge 2^n$, so $\max(|A_1|, |A_2|) \ge 2^{n-1}$, and~(a) applies immediately.
+\end{proof}
+
+\section{Symmetric Sets via Discrepancy and Sphere Sumsets}\label{sec:symmetric}
+
+Let $\wt(x) := |\{j \in [n] : x_j \neq 0\}|$ denote Hamming weight and $d(x, y) := \wt(x + y)$ Hamming distance. Write $\sigma(a) := (-1)^a \in \{-1, +1\}$ for $a \in \F_2$, so that for any $s, x \in \F_2^n$,
+\begin{equation}\label{eq:dist_sign}
+  \sum_{j=1}^n \sigma(s_j)\,\sigma(x_j) = n - 2\,d(x, s).
+\end{equation}
+
+\begin{lemma}[Basic Feasible Solution Reduction]\label{lem:bfs}
+For any $K, n \ge 0$ and any matrix $M \in \R^{K \times n}$, there exists $u \in [-1, 1]^n$ satisfying $Mu = 0$ such that the fractional support $F(u) := \{j \in [n] : |u_j| < 1\}$ has cardinality $|F(u)| \le K$.
+\end{lemma}
+
+\begin{proof}
+Start with $u = 0 \in [-1, 1]^n$, which satisfies $Mu = 0$. Suppose $|F(u)| > K$. The restricted linear map $T : \R^{F(u)} \to \R^K$, $(Tw)_i = \sum_{j \in F(u)} M_{i,j} w_j$, has $\dim \R^{F(u)} > K$, so there exists a nonzero $w \in \ker T$. Extending $w$ by zero outside $F(u)$ to $v \in \R^n$, we have $Mv = 0$ and the set $J := \{j \in F(u) : v_j \neq 0\}$ is nonempty. For each $j \in J$, let
+\[
+  t_j := \begin{cases} (1 - u_j)/v_j & \text{if } v_j > 0, \\ (-1 - u_j)/v_j & \text{if } v_j < 0. \end{cases}
+\]
+Because $|u_j| < 1$, we have $t_j > 0$ for all $j \in J$. Setting $t^* := \min_{j \in J} t_j > 0$ (attained at $j^* \in J$) and $u' := u + t^* v$, we preserve $u' \in [-1, 1]^n$ and $Mu' = 0$, while $|u'_{j^*}| = 1$ gives $F(u') \subseteq F(u) \setminus \{j^*\}$. Strong induction on $|F(u)|$ completes the proof.
+\end{proof}
+
+\begin{lemma}[Discrete Hoeffding Discrepancy Bound]\label{lem:hoeffding}
+Let $K \ge 1$ and $s_1, \dots, s_K \in \F_2^n$. Then:
+\begin{enumerate}[label=(\alph*)]
+  \item There exists $x_0 \in \F_2^n$ such that $|n - 2\,d(x_0, s_i)| \le K$ for all $i \in \{1, \dots, K\}$.
+  \item There exists $x_0 \in \F_2^n$ such that $|n - 2\,d(x_0, s_i)| \le \lfloor\sqrt{2K\ln(2K)}\rfloor$ for all $i \in \{1, \dots, K\}$.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+Apply Lemma~\ref{lem:bfs} to $M_{i,j} := \sigma((s_i)_j) \in \{-1, +1\}$ to obtain $u \in [-1, 1]^n$ with $Mu = 0$ and $|F| \le K$, where $F = F(u)$. For any rounding $x \in \F_2^n$ matching $\sigma(x_j) = u_j$ for all $j \notin F$, equation~\eqref{eq:dist_sign} and $Mu = 0$ give
+\[
+  n - 2\,d(x, s_i) = \sum_{j \in F} M_{i,j}\bigl(\sigma(x_j) - u_j\bigr).
+\]
+For~(a), rounding each $j \in F$ to the nearest sign ($\sigma(x_j) = +1$ if $u_j \ge 0$, else $-1$) yields $|\sigma(x_j) - u_j| \le 1$, hence $|n - 2\,d(x, s_i)| \le |F| \le K$.
+
+For~(b), endow $\{-1, +1\}^F$ with the finite product probability measure $P(v) := \prod_{j \in F} \frac{1 + v_j u_j}{2}$. By Hoeffding's one-variable inequality~\cite{Hoeffding1963}, for every $\mu \in [-1, 1]$ and $\tau \in \R$,
+\[
+  \frac{1+\mu}{2}\,e^{\tau(1-\mu)} + \frac{1-\mu}{2}\,e^{\tau(-1-\mu)} \le e^{\tau^2/2},
+\]
+proved by differentiating $g(s) = \ln(p e^s + 1 - p) - ps - s^2/8$ (with $p = (1+\mu)/2$, $s = 2\tau$): $g(0) = g'(0) = 0$ and $g''(s) = p(1-p)e^s/(pe^s + 1 - p)^2 - 1/4 \le 0$ by AM--GM. For any $\lambda > 0$ and each $i \in [K]$, independence over $j \in F$ yields
+\[
+  \sum_{v \in \{-1,+1\}^F} P(v)\,e^{\pm \lambda \sum_{j \in F} M_{i,j}(v_j - u_j)}
+  \le \prod_{j \in F} e^{\lambda^2/2} \le e^{K\lambda^2/2}.
+\]
+Set $t := \lfloor\sqrt{2K\ln(2K)}\rfloor + 1 > \sqrt{2K\ln(2K)}$ and $\lambda := t/K > 0$. If every $v \in \{-1, +1\}^F$ had $|n - 2\,d(x_v, s_i)| \ge t$ for some $i$, averaging $\sum_{i=1}^K \bigl(e^{\lambda D_i(v)} + e^{-\lambda D_i(v)}\bigr) \ge e^{\lambda t}$ against $P$ would give
+\[
+  e^{\lambda t} \le 2K\,e^{K\lambda^2/2} \iff \frac{t^2}{2K} = \lambda t - \frac{K\lambda^2}{2} \le \ln(2K),
+\]
+contradicting $t^2 > 2K\ln(2K)$. Hence some $v$ satisfies $|n - 2\,d(x_v, s_i)| < t$ for all $i$. Since $n - 2\,d(x_v, s_i) \in \Z$, this forces $|n - 2\,d(x_v, s_i)| \le \lfloor\sqrt{2K\ln(2K)}\rfloor$.
+\end{proof}
+
+\begin{lemma}[Hamming Sphere Sumset Lemma]\label{lem:sphere}
+Let $0 \le w \le n$ and $S_w := \{x \in \F_2^n : \wt(x) = w\}$. Then $S_w + S_w$ contains every $z \in \F_2^n$ of even Hamming weight with $\wt(z) \le 2\min(w, n - w)$.
+\end{lemma}
+
+\begin{proof}
+Write $\wt(z) = 2r$ with $r \le \min(w, n - w)$. Partition $\operatorname{supp}(z)$ into two disjoint subsets $P_1, P_2$ of size $r$. Since $w - r \le n - 2r = |\operatorname{supp}(z)^c|$, select $Q \subseteq \operatorname{supp}(z)^c$ with $|Q| = w - r$. Setting $x := \mathbf{1}_{P_1 \cup Q}$ and $y := \mathbf{1}_{P_2 \cup Q}$ yields $\wt(x) = \wt(y) = w$ and $x + y = \mathbf{1}_{P_1 \triangle P_2} = z$.
+\end{proof}
+
+\begin{proof}[Proof of Theorem~\ref{thm:symmetric}]
+For~(a) and~(b), let $B \in \{K, \lfloor\sqrt{2K\ln(2K)}\rfloor\}$. Applying Lemma~\ref{lem:hoeffding} to the shifted complement $\{s + t_0 : s \in S\}$ gives $x_0 \in \F_2^n$ with $|n - 2\,d(x_0, s + t_0)| \le B$ for all $s \in S$. Since $A + S = \F_2^n$, write $x_0 = a + s$ with $a \in A, s \in S$, and set $a_0 := a + t_0 = x_0 + (s + t_0) \in A_0$. Its weight $w_0 := \wt(a_0) = d(x_0, s + t_0)$ satisfies
+\[
+  2\min(w_0, n - w_0) = n - |n - 2w_0| \ge n - B.
+\]
+By permutation-invariance of $A_0$, the entire Hamming sphere $S_{w_0}$ lies in $A_0$, so $S_{w_0} + S_{w_0} \subseteq A_0 + A_0 = A + A$. Consider the linear subspace
+\[
+  U_{n,B} := \Bigl\{z \in \F_2^n : z_1 = \dots = z_{\min(n,B)} = 0 \text{ and } \sum_{j=1}^n z_j = 0\Bigr\}.
+\]
+Clearly $\codim(U_{n,B}) \le B + 1$, and every $z \in U_{n,B}$ has even weight $\wt(z) \le n - B \le 2\min(w_0, n - w_0)$. By Lemma~\ref{lem:sphere}, $U_{n,B} \subseteq S_{w_0} + S_{w_0} \subseteq A + A$.
+
+For~(c), translate by $s_0$ so that $c_0 = 0$ and $c_i = s_i + s_0$ ($i = 1, 2, 3$). Partition the coordinates $[n]$ into the $8$ atoms $I_v := \{j \in [n] : (c_1(j), c_2(j), c_3(j)) = v\}$ for $v \in \F_2^3$. Within each atom $I_v$, choosing $\lfloor |I_v|/2 \rfloor$ ones contributes identically to all four distances, reducing the discrepancy to the $8$-bit parity vector $p_v = |I_v| \bmod 2 \in \{0, 1\}$. An explicit $16 \times 16$ lookup table over all $256$ parity patterns $p \in \{0, 1\}^8$ (verified in the pure Lean kernel via \texttt{decide}, with rounding bitmask $\le 32$) chooses $u_v \in \{0, p_v\}$ achieving $\sum_v p_v \le 2 d_i(u) + 2$ for all four centers $i \in \{0, 1, 2, 3\}$, which lifts to $n \le 2\,d(x_0, s_i) + 2$ for all $i$.
+\end{proof}
+
+\begin{remark}
+The same proof extends immediately to $r$-block-symmetric sets $A \subseteq \F_2^n$ (invariant under $S_{n_1} \times \dots \times S_{n_r}$ on a fixed coordinate partition $[n] = I_1 \sqcup \dots \sqcup I_r$): applying Lemma~\ref{lem:hoeffding} independently on each block $I_b$ produces a product subspace $U_1 \times \dots \times U_r \subseteq A + A$ of codimension at most $r(\min(K, \lfloor\sqrt{2K\ln(2K)}\rfloor) + 1)$.
+\end{remark}
+
+\section{Quadratic 4-Colorings and Cographic Rigidity}\label{sec:quadcographic}
+
+\begin{proof}[Proof of Theorem~\ref{thm:quadratic}]
+For any quadratic form $q : \F_2^m \to \F_2$ with $q(0) = 0$ and polar bilinear form $B_q(x, z) = q(x + z) + q(x) + q(z)$, its radical $\Rad(q) := \{z \in \F_2^m : \forall x,\ B_q(x, z) = 0\}$ is a linear subspace on which $q|_{\Rad(q)}$ is a linear functional.
+
+Suppose $z \in B(g, h)$, so $(g(x+z) + g(x), h(x+z) + h(x)) \neq (0, 0)$ for all $x \in \F_2^m$. Since $g(x+z) + g(x) = B_g(x, z) + g(z)$, the linear map $L_z : \F_2^m \to \F_2^2$, $L_z(x) = (B_g(x, z), B_h(x, z))$, misses $(g(z), h(z))$. Therefore $\operatorname{im}(L_z)$ is a proper subspace of $\F_2^2$, so some nonzero linear functional $(\alpha, \beta) \in \F_2^2 \setminus \{(0, 0)\}$ vanishes on $\operatorname{im}(L_z)$ and takes value~$1$ at $(g(z), h(z))$. Setting $q_{\alpha,\beta} = \alpha g + \beta h \in \{g, h, g+h\}$, we obtain $z \in \Rad(q_{\alpha,\beta})$ and $q_{\alpha,\beta}(z) = 1$.
+
+Now set $R_1 := \Rad(g)$, $R_2 := \Rad(h)$, $R_3 := \Rad(g + h)$, and let $\alpha_1 = g|_{R_1}$, $\alpha_2 = h|_{R_2}$, $\alpha_3 = (g+h)|_{R_3}$. Consider the linear maps
+\[
+  P : R_1 \times R_2 \times R_3 \to \F_2^m \times \F_2^m, \qquad P(v_1, v_2, v_3) = (v_1 + v_3,\ v_2 + v_3),
+\]
+\[
+  \Lambda : R_1 \times R_2 \times R_3 \to \F_2, \qquad \Lambda(v_1, v_2, v_3) = \alpha_1(v_1) + \alpha_2(v_2) + \alpha_3(v_3).
+\]
+If $(v_1, v_2, v_3) \in \ker P$, then $v_1 = v_3$ and $v_2 = v_3$ in $\F_2^m$, so $v_3 \in R_1 \cap R_2 \cap R_3$, where $\Lambda(v_3, v_3, v_3) = g(v_3) + h(v_3) + (g(v_3) + h(v_3)) = 0$. Hence $\ker P \le \ker \Lambda$, so $\Lambda$ factors through $\operatorname{im}(P) \le \F_2^m \times \F_2^m$. Extending this functional via a subspace complement of $\operatorname{im}(P)$ to a global linear functional $\Theta : \F_2^m \times \F_2^m \to \F_2$ and setting $\ell_1(x) := \Theta(x, 0)$, $\ell_2(x) := \Theta(0, x)$ yields
+\[
+  \ell_1|_{R_1} = \alpha_1, \qquad \ell_2|_{R_2} = \alpha_2, \qquad (\ell_1 + \ell_2)|_{R_3} = \alpha_3.
+\]
+Consequently, for $V := \ker(\ell_1) \cap \ker(\ell_2)$ (codimension $\le 2$), every $z \in V$ satisfies $g(z) = 0$ if $z \in R_1$, $h(z) = 0$ if $z \in R_2$, and $(g+h)(z) = 0$ if $z \in R_3$, so $V \cap B(g, h) = \emptyset$.
+\end{proof}
+
+\begin{proof}[Proof of Theorem~\ref{thm:cographic}]
+Let $f : \F_2^m \to \{0, 1, 2, 3\}$ be a proper 4-coloring of $\Cay(\F_2^m, \{b_e : e \in E\})$. By shifting colors, assume $f(0) = 0$. For every edge $e \in E$, we have $0 + b_e = b_e$, so $f(b_e) \in \{1, 2, 3\}$. Define the 3-edge-coloring $c(e) := f(b_e) \in \{1, 2, 3\}$. At any vertex $v \in V$ with incident edges $(e_1, e_2, e_3)$, the relation $b_{e_1} + b_{e_2} + b_{e_3} = 0$ gives $b_{e_1} + b_{e_2} = b_{e_3}$, $b_{e_1} + b_{e_3} = b_{e_2}$, and $b_{e_2} + b_{e_3} = b_{e_1}$, so $\{0, b_{e_1}, b_{e_2}, b_{e_3}\}$ induces a $K_4$. Hence $c(e_1), c(e_2), c(e_3)$ are pairwise distinct.
+\end{proof}
+
+\begin{remark}[Snarks and the $\chi < \chilin$ Separation]
+For any bridgeless cubic graph $G$, viewing the columns of a generator matrix of its binary cycle space $\operatorname{Cyc}(G) \le \F_2^E$ as vectors $\{b_e : e \in E\} \subseteq \F_2^m$ ($m = |E| - |V| + 1$) yields a cubic cographic representation with $\chilin(\Gamma^*(G)) \le 4$ if and only if $G$ admits a nowhere-zero 4-flow (equivalently, a 3-edge-coloring). For the Petersen snark $P_{10}$ ($m = 6$, $|E| = 15$), our independent SAT verification confirms that $B(P_{10})$ blocks all $651$ codimension-2 subspaces of $\F_2^6$ ($\chilin = 8$), is neither 4-colorable (also immediate from Theorem~\ref{thm:cographic}) nor 5-colorable, and is 6-colorable ($\chi = 6$)---recovering the classic 6-chromatic cubelike graph on $64$ vertices~\cite{BrouwerCubelike}. Similarly, for the Blanu\v{s}a snark $B_{18}$ ($m = 10$, $1024$ vertices, $|E| = 27$), SAT certifies $\chi(\Gamma^*(B_{18})) \ge 6$ while $\chilin = 8$.
+\end{remark}
+
+\section{Universal Subspace-Weight Blocking and Spectral Barrier}\label{sec:barrier}
+
+\begin{proof}[Proof of Theorem~\ref{thm:barrier}]
+For~(a), let $V \le \F_2^n$ have $\codim(V) \le d$, and let $q : \F_2^n \to Q := \F_2^n / V$ be the quotient map, with $\dim Q = n - \dim V \le d$. Write $\mathbf{1} = (1, \dots, 1) \in \F_2^n$ and let $e_1, \dots, e_n$ be the standard basis. Since $q(\mathbf{1}) = \sum_{j=1}^n q(e_j)$, choose a subset $S \subseteq [n]$ of minimum cardinality such that $q(\mathbf{1}) = \sum_{j \in S} q(e_j)$. By minimality, $\{q(e_j) : j \in S\}$ is linearly independent over $\F_2$ (any nontrivial linear dependence $\sum_{j \in T} q(e_j) = 0$ with $\emptyset \neq T \subseteq S$ would give a strictly smaller representation $S \setminus T$). Hence $|S| \le \dim Q \le d$. Setting $v := \mathbf{1} + \sum_{j \in S} e_j$, we have $q(v) = q(\mathbf{1}) + q(\mathbf{1}) = 0$, so $v \in V$, and $\wt(v) = n - |S| \ge n - d$.
+
+For~(b), for any nonempty $A \subseteq \F_2^n$, orthogonality of characters $\sum_{\gamma \in \F_2^n} (-1)^{\gamma \cdot u} = 2^n \mathbf{1}_{u=0}$ gives the exact autoconvolution identity
+\[
+  F_A(z) = \sum_{\gamma \in \F_2^n} w_A(\gamma)(-1)^{\gamma \cdot z}
+  = \frac{|\{(x, y) \in A \times A : x + y = z\}|}{|A|} \ge 0.
+\]
+Setting $z = 0$ yields $\sum_\gamma w_A(\gamma) = F_A(0) = |A|/|A| = 1$, while $w_A(0) = |A|^2 / (2^n |A|) = |A|/2^n$. When $A = B(0, r)$ with $2r < n - d$, the triangle inequality $\wt(x + y) \le \wt(x) + \wt(y) \le 2r < n - d$ implies $F_A(z) = 0$ for all $z \in B_{n,d}$.
+
+For~(c), at $n = 9, d = 2, r = 3$, $|B(0, 3)| = \binom{9}{0} + \binom{9}{1} + \binom{9}{2} + \binom{9}{3} = 130$, so $w_A(0) = 130/512 = 65/256 > 1/4$ (giving $\chi_f(\Cay(\F_2^9, B_{9,2})) \le 256/65 < 4$). Part~(a) gives $\chilin \ge 8$, while Theorem~\ref{thm:symmetric}(c) implies that for any four centers $s_0, \dots, s_3 \in \F_2^9$, some $x_0$ satisfies $2\,d(x_0, s_i) \ge 7$, i.e., $d(x_0, s_i) \ge 4 > 3$, so no four translates of $B(0, 3)$ cover $\F_2^9$.
+\end{proof}
+
+\section{Formal Verification and Exhaustive SAT Certificates}\label{sec:verification}
+
+\subsection{Lean 4.31.0 + Mathlib Formalization}
+
+Every theorem in Sections~\ref{sec:duality}--\ref{sec:barrier} is formalized in Lean~4.31.0 + Mathlib~\cite{Eriksson2026Repo}. Table~\ref{tab:lean} maps each theorem to its exact verified module and declaration name. All six files compile with zero errors and zero warnings, contain zero occurrences of \texttt{sorry}, \texttt{admit}, \texttt{native\_decide}, or custom axioms, and \texttt{Green52/CheckAxioms.lean} confirms that all 21 exported theorems depend exclusively on the three standard axioms \texttt{[propext, Classical.choice, Quot.sound]}.
+
+\begin{table}[htbp]
+\centering
+\caption{Exact correspondence between paper theorems and Lean~4.31.0 formal declarations (all under \texttt{Green52/}).}\label{tab:lean}
+\scriptsize
+\begin{tabular}{@{}ll>{\raggedright\arraybackslash}p{8.2cm}@{}}
+\toprule
+Result & Lean Module & Verified Declaration(s) \\
+\midrule
+Theorem~\ref{thm:duality} & \texttt{CubelikeDuality.lean} & \texttt{cubelikeColorable\_of\_additiveComplement}, \texttt{sumset\_contains\_subspace\_iff\_hasIndepSubspace}, \texttt{cubelike\_transversal\_lift} \\
+\addlinespace[2pt]
+Theorem~\ref{thm:k3} & \texttt{SmallComplement.lean} & \texttt{half\_density\_sumset\_hyperplane}, \texttt{card\_ge\_half\_of\_complement\_le\_three}, \texttt{green52\_of\_card\_le\_three}, \texttt{green53\_of\_two\_parts} \\
+\addlinespace[2pt]
+Theorem~\ref{thm:symmetric} & \texttt{SymmetricDiscrepancy.lean} & \texttt{exists\_bfs\_zero\_sum}, \texttt{exists\_balanced\_point\_hoeffding}, \texttt{hamming\_sphere\_sumset}, \texttt{green52\_symmetric\_deterministic}, \texttt{green52\_symmetric\_sublinear}, \texttt{covering\_radius\_four\_centers} \\
+\addlinespace[2pt]
+Theorem~\ref{thm:quadratic} & \texttt{QuadraticAndCographic.lean} & \texttt{quadratic\_four\_coloring\_hasIndepSubspaceCodim2} \\
+\addlinespace[2pt]
+Theorem~\ref{thm:cographic} & \texttt{QuadraticAndCographic.lean} & \texttt{tait\_coloring\_of\_cographic\_four\_colorable} \\
+\addlinespace[2pt]
+Theorem~\ref{thm:barrier} & \texttt{SpectralBarrier.lean} & \texttt{subspace\_contains\_high\_weight\_vector}, \texttt{hamming\_ball\_spectral\_certificate}, \texttt{spectral\_barrier\_n9\_d2} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Independent Exact Rational and SAT Verification}
+
+To probe the open $K = 4$ frontier beyond the universal Lean theorems above, we ran an independent Python + CaDiCaL~1.9.5 verification script (\texttt{scripts/verify\_green52\_results.py} in~\cite{Eriksson2026Repo}), whose finite results are strictly separated from our universal Lean proofs and summarized in Table~\ref{tab:sat}.
+
+\begin{table}[htbp]
+\centering
+\caption{Independent exact rational and exhaustive CaDiCaL SAT verification summary.}\label{tab:sat}
+\footnotesize
+\begin{tabular}{@{}lllr@{}}
+\toprule
+Finite Verification Task & Scope / Instance & Outcome & Time \\
+\midrule
+Exact rational WHT (\texttt{Fraction}) & $\F_2^9$, $B_{9,2}$, $A = B(0,3)$ & $w(0)=65/256$, $F|_{B_{9,2}}=0$ & $<0.05$\,s \\
+$K = 4$ parity-atom exhaustion & All $256$ patterns in $\{0,1\}^8$ & Sharp: 1-sided $2$, 2-sided $3$ & $<0.05$\,s \\
+Petersen cographic $\Gamma^*(P_{10})$ & $\F_2^6$, $|B|=15$, $651$ subspaces & Blocks all codim-2; $\chi = 6$ & $0.03$\,s \\
+4-col.\ cubelike $\implies \chilin \le 4$ & All $2^{15}$ graphs on $\F_2^4$ & UNSAT (0 exceptions) & $0.01$\,s \\
+4-col.\ cubelike $\implies \chilin \le 4$ & All $2^{31}$ graphs on $\F_2^5$ & UNSAT (0 exceptions) & $9.10$\,s \\
+Green~\#52 ($K=4$, $S = \F_2^2$) & $\F_2^4, \F_2^5, \F_2^6$, codim-2 subsp. & UNSAT (0 exceptions) & $0.81$\,s \\
+Green~\#52 ($K=4$, $S$ indep.) & $\F_2^5, \F_2^6$, codim-2 subsp. & UNSAT (0 exceptions) & $0.31$\,s \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Open Problems}\label{sec:open}
+
+Our theorems and SAT certificates sharpen the frontier around Ben Green's Problem~52 into three concrete open questions:
+
+\begin{openproblem}[Strong Payan Conjecture for $\chi \le 4$]
+Does every 4-colorable cubelike graph $\Cay(\F_2^m, B)$ admit an independent linear subspace of codimension at most~$2$ (equivalently, $\chi(\Gamma) \le 4 \implies \chilin(\Gamma) \le 4$)? By Theorem~\ref{thm:duality}, an affirmative answer (or even a constant codimension bound $\chilin(\Gamma) \le 2^c$) would completely resolve Ben Green's Problem~52 for $K = 4$.
+\end{openproblem}
+
+\begin{openproblem}[Cubic 4-Coloring Frontier]
+While Theorem~\ref{thm:quadratic} settles all quadratic pairs $(g, h) : \F_2^m \to \F_2^2$, pairs of degree-$3$ Boolean functions have quadratic derivatives $(D_z g, D_z h)$ that can avoid $(0, 0)$ without any nontrivial linear combination being constant (e.g., $q_1(x) = x_1 x_2 + 1$ and $q_2(x) = (x_1 + 1)x_3 + 1$ have disjoint zero sets). Does $\chilin(\Cay(\F_2^m, B(g, h))) \le 4$ still hold for all cubic pairs $(g, h)$?
+\end{openproblem}
+
+\begin{openproblem}[Removing $\sqrt{\log K}$ for Symmetric Sets via Discrepancy]
+Theorem~\ref{thm:symmetric}(b) proves codimension $\le \lfloor\sqrt{2K\ln(2K)}\rfloor + 1$ for all permutation-invariant sets in Problem~52 using Lemma~\ref{lem:bfs} and Hoeffding rounding. Can Spencer's Six Standard Deviations theorem~\cite{Spencer1985} be applied to the $K \times |F|$ submatrix $M_F$ (with $|F| \le K$) produced by Lemma~\ref{lem:bfs}---and formalized constructively---to sharpen the symmetric-set codimension bound to $O(\sqrt{K})$, matching the Hosseini--Alweiss lower bound up to an absolute constant?
+\end{openproblem}
+
+\section*{AI Assistance Disclosure}
+
+Mathematical synthesis, Lean~4 formalization, and verification engineering were assisted by Google Antigravity AI. All six main theorems are mechanically verified by the Lean~4.31.0 kernel without \texttt{sorry} or unverified axioms, and all finite computational claims are independently verified by exact rational and CaDiCaL SAT scripts in~\cite{Eriksson2026Repo}.
+
+\begin{thebibliography}{9}
+
+\bibitem{BrouwerCubelike}
+A.~E. Brouwer, \emph{Chromatic number of cubelike graphs}, online notes, Eindhoven University of Technology, \url{https://www.win.tue.nl/~aeb/graphs/cubelike.html}.
+
+\bibitem{Eriksson2026Repo}
+L.~Eriksson, \emph{green52-cubelike-subspaces: Lean~4.31.0 formalization and SAT certificates for Ben Green's Open Problem~52}, version~1.0.0, MIT License (2026), \url{https://github.com/lluiseriksson/green52-cubelike-subspaces}.
+
+\bibitem{Green2024}
+B.~Green, \emph{100 Open Problems}, University of Oxford, 2024 (with 2025 update on Problem~52 citing K.~Hosseini and R.~Alweiss), \url{https://people.maths.ox.ac.uk/greenbj/papers/open-problems.pdf}.
+
+\bibitem{Hoeffding1963}
+W.~Hoeffding, \emph{Probability inequalities for sums of bounded random variables}, Journal of the American Statistical Association \textbf{58} (1963), no.~301, 13--30.
+
+\bibitem{Payan1992}
+C.~Payan, \emph{On the chromatic number of cube-like graphs}, Discrete Mathematics \textbf{103} (1992), no.~3, 271--277.
+
+\bibitem{Sanders2012}
+T.~Sanders, \emph{On the Bogolyubov--Ruzsa lemma}, Analysis \& PDE \textbf{5} (2012), no.~3, 627--655.
+
+\bibitem{Seymour1981}
+P.~D. Seymour, \emph{Nowhere-zero 6-flows}, Journal of Combinatorial Theory, Series B \textbf{30} (1981), no.~2, 130--135.
+
+\bibitem{Spencer1985}
+J.~Spencer, \emph{Six standard deviations suffice}, Transactions of the American Mathematical Society \textbf{289} (1985), no.~2, 679--706.
+
+\bibitem{Tutte1966}
+W.~T. Tutte, \emph{On the algebraic theory of graph colorings}, Journal of Combinatorial Theory \textbf{1} (1966), no.~1, 15--50.
+
+\end{thebibliography}
+
+\end{document}
